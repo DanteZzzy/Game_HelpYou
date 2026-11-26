@@ -39,19 +39,19 @@ def _amostras(freq, dur, vol=0.35, forma="seno", freq_fim=None):
     return dados
 
 
-def _amostras_agua(dur=0.4, vol=0.18):
-    """Gera ruído de água (ruído branco filtrado levemente) para a torneira."""
+def _amostras_agua(dur=0.6, vol=0.24):
+    """Gera ruído contínuo de água corrente para a torneira da pia."""
     taxa, _, canais = pygame.mixer.get_init()
     n = int(taxa * dur)
     dados = array.array("h")
     prev = 0.0
     for i in range(n):
         prog = i / n
-        # envelope: fade in e fade out suave
-        env = min(prog * 6, 1.0) * min((1.0 - prog) * 6, 1.0)
+        # envelope suave nas pontas para permitir loop sem cliques
+        env = min(prog * 12, 1.0) * min((1.0 - prog) * 12, 1.0)
         ruido = random.uniform(-1.0, 1.0)
-        # filtro passa-baixa simples (suaviza o ruído)
-        suave = prev * 0.55 + ruido * 0.45
+        # filtro passa-baixa simples (suaviza o ruído para soar como água)
+        suave = prev * 0.58 + ruido * 0.42
         prev = suave
         amostra = int(32767 * vol * suave * env)
         for _ in range(canais):
@@ -96,7 +96,6 @@ def _gerar_trilha(dur=12.0, vol=0.12):
         i0 = int(t_ini * taxa)
         i1 = min(n, int(t_fim * taxa))
         fase = 0.0
-        dur_seg = t_fim - t_ini
         for i in range(i0, i1):
             prog = (i - i0) / max(1, i1 - i0)
             fase += 2 * math.pi * freq / taxa
@@ -137,6 +136,8 @@ class SoundManager:
     Uso:
         sm = SoundManager()
         sm.tocar("ok")
+        sm.iniciar_pia()
+        sm.parar_pia()
         sm.iniciar_musica()
         sm.parar_musica()
     """
@@ -145,6 +146,7 @@ class SoundManager:
         self._sons: dict[str, pygame.mixer.Sound] = {}
         self._musica: pygame.mixer.Sound | None = None
         self._canal_musica: pygame.mixer.Channel | None = None
+        self._canal_pia: pygame.mixer.Channel | None = None
         self._inicializado = False
         self._inicializar()
 
@@ -166,7 +168,7 @@ class SoundManager:
         s["pegar_item"]  = pygame.mixer.Sound(buffer=_amostras(660, 0.07, 0.25))
         s["largar_item"] = pygame.mixer.Sound(buffer=_amostras(440, 0.07, 0.18))
         s["alerta"] = pygame.mixer.Sound(buffer=_amostras(520, 0.25, 0.30, "quadrada", 380))
-        s["pia"]    = pygame.mixer.Sound(buffer=_amostras_agua(0.4, 0.18))
+        s["pia"]    = pygame.mixer.Sound(buffer=_amostras_agua(0.6, 0.24))
         # Som composto: porta abrindo (3 notas)
         porta = _amostras(660, 0.10, 0.30)
         porta.extend(_amostras(880, 0.10, 0.30))
@@ -192,6 +194,26 @@ class SoundManager:
         som = self._sons.get(nome)
         if som:
             som.play()
+
+    def iniciar_pia(self):
+        """Inicia o som contínuo de água da torneira enquanto umedece o pano."""
+        som = self._sons.get("pia")
+        if som is None:
+            return
+        try:
+            if self._canal_pia is None or not self._canal_pia.get_busy():
+                self._canal_pia = som.play(loops=-1)
+        except Exception:
+            pass
+
+    def parar_pia(self):
+        """Para o som contínuo de água da torneira."""
+        if self._canal_pia is not None:
+            try:
+                self._canal_pia.stop()
+            except Exception:
+                pass
+            self._canal_pia = None
 
     def iniciar_musica(self):
         """Inicia a trilha sonora em loop (canal dedicado)."""

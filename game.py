@@ -7,12 +7,11 @@ Vitória / Game Over), HUD, coleta/preparo de itens, colisões, spawns por fase,
 pontuação/combo e integração com SoundManager (sounds.py).
 
 Novidades V3:
-  - SoundManager com trilha sonora em loop e efeitos por objeto
+  - SoundManager com trilha sonora em loop, efeitos por objeto e som de água da pia
   - Pop-up com nome do item ao se aproximar (ao invés de "[E] Ação" genérico)
   - Descrição do problema da vítima exibida sobre ela
   - Animação de água na torneira (Station.atualizar)
-  - Colisão com TODOS os NPCs (não só fratura)
-  - Sprite elaborado de garrafa de água (sprites.py)
+  - NPCs podem ser empurrados; empurrar vítima com fratura mata ela
 """
 import math
 import random
@@ -161,6 +160,8 @@ class Jogo:
 
     # ------------------------------------------------------------ preparação
     def _reset_fase_vars(self):
+        if hasattr(self, "sm"):
+            self.sm.parar_pia()
         self.cfg           = None
         self.tempo         = 0.0
         self.player        = None
@@ -277,6 +278,7 @@ class Jogo:
                     self.estado = ESTADO_MENU
         elif est == ESTADO_JOGANDO:
             if k == pygame.K_ESCAPE:
+                self.sm.parar_pia()
                 self.estado = ESTADO_PAUSADO
             elif k == pygame.K_q:
                 self.largar_item()
@@ -286,6 +288,7 @@ class Jogo:
             if k == pygame.K_ESCAPE or confirma:
                 self.estado = ESTADO_JOGANDO
             elif k == pygame.K_m:
+                self.sm.parar_pia()
                 self.estado = ESTADO_MENU
         elif est == ESTADO_TRANSICAO:
             if confirma:
@@ -390,6 +393,7 @@ class Jogo:
 
     def concluir_acao(self, tipo, obj):
         if tipo == "pia":
+            self.sm.parar_pia()
             self.player.item = "pano_umido"
             self.tocar("ok")
             self.mostrar_msg("Pano Úmido pronto! Use em queimaduras.", VERDE, 2.5)
@@ -446,11 +450,13 @@ class Jogo:
             self.mostrar_msg(texto, VERMELHO, 5.0)
 
     def game_over(self, causa):
+        self.sm.parar_pia()
         self.causa  = causa
         self.estado = ESTADO_GAME_OVER
         self.tocar("erro")
 
     def fase_concluida(self):
+        self.sm.parar_pia()
         bonus   = int(self.tempo) * BONUS_POR_SEGUNDO
         self.pontos += bonus
         frac    = self.tempo / float(self.cfg["tempo"])
@@ -472,11 +478,30 @@ class Jogo:
     def _atualizar_jogo(self, dt):
         teclas = pygame.key.get_pressed()
 
-        # Colisão: móveis, paredes, pia e TODOS os NPCs (vítimas sólidas)
-        solidos = (list(self.obstaculos) + list(self.paredes) +
-                   [p.rect for p in self.pias] +
-                   [v.rect for v in self.vitimas if v.solido])
-        self.player.mover(dt, teclas, solidos)
+        # Colisão estática (móveis, paredes, pias) + empurrão nos NPCs
+        solidos_estaticos = (list(self.obstaculos) + list(self.paredes) +
+                             [p.rect for p in self.pias])
+        empurrados = self.player.mover(dt, teclas, solidos_estaticos, self.vitimas)
+
+        # Penalidade mortal ao empurrar NPC com osso fraturado (não estabilizado)
+        for v in self.vitimas:
+            if v not in empurrados:
+                v.empurrada_tempo = 0.0
+
+        for v in empurrados:
+            if v.tipo == "fratura" and not v.estabilizada:
+                anterior = v.empurrada_tempo
+                v.empurrada_tempo += dt
+                v.estab = max(0.0, v.estab - 220.0 * dt)
+                v.alerta = 0.4
+                self.flash = max(self.flash, 0.25)
+                if anterior == 0.0 or int(v.empurrada_tempo / 0.25) > int(anterior / 0.25):
+                    self.tocar("alerta")
+                    self.popups.append(["NÃO MOVA FRATURA!",
+                                        v.rect.centerx, v.rect.centery - 64, 0.8, VERMELHO])
+                if v.estab <= 0:
+                    self.game_over("fratura_empurrada")
+                    return
 
         # Estabilidade das vítimas
         for v in self.vitimas:
@@ -517,6 +542,10 @@ class Jogo:
             self.progresso    += dt
             self.duracao_atual = duracao
             self.pia_ativa     = (tipo == "pia")
+            if self.pia_ativa:
+                self.sm.iniciar_pia()
+            else:
+                self.sm.parar_pia()
             if self.progresso >= duracao:
                 self.progresso  = 0.0
                 self.alvo_atual = None
@@ -525,6 +554,7 @@ class Jogo:
                 if self.estado != ESTADO_JOGANDO:
                     return
         else:
+            self.sm.parar_pia()
             self.progresso  = 0.0
             self.alvo_atual = None
 
@@ -643,7 +673,7 @@ class Jogo:
                     "As casas têm vários cômodos ligados por portas. Planeje o trajeto: pias, itens e vítimas",
                     "ficam espalhados. Nas fases finais, de tempos em tempos uma vítima PIORA (cai mais rápido).",
                     "Manteiga, Pasta de Dente e Gelo são mitos perigosos: -10s, combo zerado e flash vermelho.",
-                    "ATENÇÃO: você colide com todas as vítimas! Planejar o caminho é fundamental.",
+                    "ATENÇÃO: você pode empurrar as vítimas, mas empurrar quem tem OSSO QUEBRADO mata a vítima!",
                 ]),
                 ("PONTOS", (255, 215, 90), [
                     "+100 por vítima; acertos seguidos ativam o multiplicador x1,5 (erro zera o combo).",
@@ -665,7 +695,7 @@ class Jogo:
             linhas = [
                 ("queimadura",  "Queimadura (-2,0%/s): Pano ÚMIDO. Grave: depois Pano Limpo"),
                 ("sangramento", "Sangramento (-2,5%/s): Gaze / Pano Limpo. Grave: depois Atadura"),
-                ("fratura",     "Fratura (-1,5%/s): Tala Rígida (sólida). Grave: depois Atadura"),
+                ("fratura",     "Fratura (-1,5%/s): Tala Rígida (NÃO empurre!). Grave: depois Atadura"),
                 ("tontura",     "Tontura (-1,0%/s): Garrafa de Água"),
                 ("engasgo",     "Engasgo (-2,8%/s): MÃOS LIVRES, segure E por 3s (Heimlich)"),
                 ("desmaio",     "Desmaio (-1,3%/s): Manta Térmica"),
@@ -948,6 +978,8 @@ class Jogo:
         self.texto("GAME OVER", self.f_titulo, VERMELHO, (LARGURA // 2, 150), centro=True)
         if self.causa == "tempo":
             motivo = "O tempo do SAMU acabou!"
+        elif self.causa == "fratura_empurrada":
+            motivo = "Você empurrou uma vítima com osso fraturado e causou lesão fatal!"
         else:
             motivo = "Uma vítima de %s chegou a 0%%!" % NOMES_VITIMA[self.causa].lower()
         self.texto(motivo, self.f_media, COR_TEXTO, (LARGURA // 2, 225), centro=True)

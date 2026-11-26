@@ -85,6 +85,8 @@ DICAS_GAME_OVER = {
     "sangramento": "Sangramento: priorize quem perde estabilidade mais rápido. "
                    "Pressione o ferimento com pano limpo e ligue 192.",
     "fratura":     "Fratura: não mova a vítima; imobilize com uma tala rígida e chame o 192.",
+    "fratura_empurrada": "Fratura: NUNCA empurre ou mova uma vítima com osso quebrado! "
+                         "O movimento agrava a fratura e pode ser fatal. Imobilize primeiro com a Tala Rígida.",
     "tontura":     "Tontura: sente ou deite a pessoa, ofereça água e observe. Chame o 192 se não melhorar.",
     "engasgo":     "Engasgo é a emergência mais rápida: vá direto, deixe as mãos livres e faça a manobra de "
                    "Heimlich. Comece sempre pelas vítimas que pioram mais rápido.",

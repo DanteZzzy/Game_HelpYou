@@ -8,8 +8,8 @@ Também contém desenhar_brilho(): brilho amarelo pulsante nos interativos.
 Novidades:
   - Station.desenhar() tem animação de água com gotinhas a cair da torneira
   - Victim.desenhar() mostra balão com DESC_VITIMA (problema descrito) + item dica
-  - Victim.solido = True para TODOS os NPCs (colisão ao se aproximar)
-    → fratura especialmente: já era sólida, mantida. Os demais empurram o player.
+  - NPCs podem ser empurrados pelo Player (respeitando paredes/móveis/outros NPCs);
+    empurrar uma vítima com fratura não estabilizada agrava a lesão até matá-la.
   - Item mostra pop-up com nome ao se aproximar (via argumento externo)
 """
 import math
@@ -57,8 +57,13 @@ class Player:
         self.anim     = 0.0
         self.movendo  = False
 
-    def mover(self, dt, teclas, solidos):
-        """Move com colisão por eixo contra a lista de retângulos 'solidos'."""
+    def mover(self, dt, teclas, solidos, vitimas=None):
+        """
+        Move com colisão por eixo contra os obstáculos estáticos 'solidos'
+        e empurra as vítimas em 'vitimas' quando o jogador encosta nelas.
+        Retorna a lista de vítimas empurradas neste frame.
+        """
+        empurrados = []
         dx = int(teclas[pygame.K_d] or teclas[pygame.K_RIGHT]) \
            - int(teclas[pygame.K_a] or teclas[pygame.K_LEFT])
         dy = int(teclas[pygame.K_s] or teclas[pygame.K_DOWN]) \
@@ -67,7 +72,7 @@ class Player:
         self.movendo = vet.length_squared() > 0
         if not self.movendo:
             self.anim = 0.0
-            return
+            return empurrados
         vet = vet.normalize()
         if abs(vet.x) >= abs(vet.y):
             self.direcao = "direita" if vet.x > 0 else "esquerda"
@@ -76,6 +81,8 @@ class Player:
         self.anim += dt * 9.0
 
         metade = self.rect.w // 2
+        lista_vitimas = vitimas or []
+
         # --- eixo X ---
         self.pos.x += vet.x * VEL_PLAYER * dt
         self.pos.x = max(AREA_JOGO.left + metade, min(AREA_JOGO.right - metade, self.pos.x))
@@ -87,6 +94,20 @@ class Player:
                 elif vet.x < 0:
                     self.rect.left  = s.right
                 self.pos.x = self.rect.centerx
+
+        for v in lista_vitimas:
+            if v.solido and self.rect.colliderect(v.rect):
+                empurrao_x = (self.rect.right - v.rect.left) if vet.x > 0 else (self.rect.left - v.rect.right)
+                outros_solidos = list(solidos) + [o.rect for o in lista_vitimas if o is not v and o.solido]
+                v.empurrar(empurrao_x, 0, outros_solidos)
+                if vet.x > 0:
+                    self.rect.right = v.rect.left
+                elif vet.x < 0:
+                    self.rect.left = v.rect.right
+                self.pos.x = self.rect.centerx
+                if v not in empurrados:
+                    empurrados.append(v)
+
         # --- eixo Y ---
         self.pos.y += vet.y * VEL_PLAYER * dt
         self.pos.y = max(AREA_JOGO.top + metade, min(AREA_JOGO.bottom - metade, self.pos.y))
@@ -98,6 +119,21 @@ class Player:
                 elif vet.y < 0:
                     self.rect.top    = s.bottom
                 self.pos.y = self.rect.centery
+
+        for v in lista_vitimas:
+            if v.solido and self.rect.colliderect(v.rect):
+                empurrao_y = (self.rect.bottom - v.rect.top) if vet.y > 0 else (self.rect.top - v.rect.bottom)
+                outros_solidos = list(solidos) + [o.rect for o in lista_vitimas if o is not v and o.solido]
+                v.empurrar(0, empurrao_y, outros_solidos)
+                if vet.y > 0:
+                    self.rect.bottom = v.rect.top
+                elif vet.y < 0:
+                    self.rect.top = v.rect.bottom
+                self.pos.y = self.rect.centery
+                if v not in empurrados:
+                    empurrados.append(v)
+
+        return empurrados
 
     def desenhar(self, tela, frames, minis):
         """Desenha o player e o item que ele está segurando."""
@@ -119,16 +155,16 @@ class Victim:
 
     Pode exigir VÁRIAS ETAPAS (itens em sequência).
 
-    Colisão:
-      - Fratura: sempre sólida (player não pode atravessá-la).
-      - Demais vítimas: também sólidas — se o player tentar empurrar uma vítima
-        normal ele é bloqueado, funcionando como punição extra (especialmente
-        útil porque NÃO pode-se mover vítimas que estejam em determinado estado).
+    Colisão e empurrão:
+      - Todas as vítimas têm colisão física e podem ser empurradas pelo player.
+      - Caso a vítima tenha fratura ('fratura') e ainda não esteja estabilizada,
+        empurrá-la agrava criticamente a lesão e pode matá-la.
     """
 
     def __init__(self, tipo, x, y, grave=False):
         self.tipo   = tipo
         self.grave  = grave
+        self.pos    = pygame.Vector2(x, y)
         self.rect   = pygame.Rect(0, 0, 28, 28)
         self.rect.center = (x, y)
         self.estab  = 100.0
@@ -142,19 +178,46 @@ class Victim:
         self.etapa      = 0
         self.mult_decay = 1.0
         self.alerta     = 0.0
+        self.empurrada_tempo = 0.0
 
     @property
     def solido(self):
-        """
-        TODAS as vítimas são sólidas — o player colide com elas.
-        Fratura é especialmente importante (punição por empurrar).
-        """
+        """Todas as vítimas têm caixa de colisão empurrável."""
         return True
 
     @property
     def necessario(self):
         """Item (ou MAO_VAZIA) exigido na etapa atual."""
         return self.etapas[min(self.etapa, len(self.etapas) - 1)]
+
+    def empurrar(self, dx, dy, solidos):
+        """Desloca a vítima respeitando os limites do piso e obstáculos sólidos."""
+        metade_x = self.rect.w // 2
+        metade_y = self.rect.h // 2
+
+        if dx != 0:
+            self.pos.x += dx
+            self.pos.x = max(AREA_JOGO.left + metade_x, min(AREA_JOGO.right - metade_x, self.pos.x))
+            self.rect.centerx = round(self.pos.x)
+            for s in solidos:
+                if self.rect.colliderect(s):
+                    if dx > 0:
+                        self.rect.right = s.left
+                    elif dx < 0:
+                        self.rect.left = s.right
+                    self.pos.x = self.rect.centerx
+
+        if dy != 0:
+            self.pos.y += dy
+            self.pos.y = max(AREA_JOGO.top + metade_y, min(AREA_JOGO.bottom - metade_y, self.pos.y))
+            self.rect.centery = round(self.pos.y)
+            for s in solidos:
+                if self.rect.colliderect(s):
+                    if dy > 0:
+                        self.rect.bottom = s.top
+                    elif dy < 0:
+                        self.rect.top = s.bottom
+                    self.pos.y = self.rect.centery
 
     def atualizar(self, dt):
         if self.alerta > 0:
