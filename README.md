@@ -1,145 +1,168 @@
 # HelpYou! 🚑
 
-Jogo 2D top-down de primeiros socorros — Python 3.11 + Pygame.  
-Estabilize as vítimas com o item certo e saia pela porta verde antes do SAMU chegar.
+Jogo 2D *top-down* educativo de primeiros socorros desenvolvido em **Python 3.11 + Pygame**.  
+Diagnostique cada emergência, prepare ou colete o item correto, estabilize todas as vítimas e saia pela **porta verde** antes que o SAMU chegue.
 
 ---
 
-## Como rodar
+## 📋 Sumário
 
-```bash
-pip install pygame
-python main.py
-```
-
-> Sem `itens.png` o jogo funciona normalmente usando sprites desenhados por código.  
-> Nenhuma outra dependência além de `pygame` e da biblioteca padrão (`math`, `random`, `array`).
+- [Como executar](#-como-executar)
+- [Controles](#-controles)
+- [Mecânicas e Regras](#-mecânicas-e-regras)
+- [Guia de Vítimas e Tratamentos](#-guia-de-vítimas-e-tratamentos)
+- [Itens Distratores (Mitos Perigosos)](#-itens-distratores-mitos-perigosos)
+- [Sistema de Pontuação e Fases](#-sistema-de-pontuação-e-fases)
+- [Arquitetura do Projeto](#-arquitetura-do-projeto)
+- [Áudio Procedural](#-áudio-procedural)
+- [Spritesheet Opcional (`itens.png`)](#-spritesheet-opcional-itenspng)
+- [Aviso Educativo](#-aviso-educativo)
 
 ---
 
-## Controles
+## 🚀 Como executar
+
+1. Clone o repositório e entre na pasta do projeto:
+   ```bash
+   git clone [https://github.com/DanteZzzy/Game_HelpYou.git](https://github.com/DanteZzzy/Game_HelpYou.git)
+   cd Game_HelpYou
+   ```
+
+2. Instale a dependência (`pygame` / `pygame-ce`):
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Inicie o jogo:
+   ```bash
+   python main.py
+   ```
+
+> **Nota:** O jogo não depende de arquivos externos de imagem ou áudio para rodar. Caso `itens.png` não esteja presente na pasta raiz, todos os sprites são gerados automaticamente por código.
+
+---
+
+## 🎮 Controles
 
 | Tecla | Ação |
 |---|---|
-| `WASD` / Setas | Mover |
-| `E` / Espaço | Coletar item (toque) **ou** segurar para usar (pia 2 s / vítima 2,5 s) |
-| `Q` | Largar o item da mão |
-| `H` (segurar) | Guia rápido de tratamentos |
-| `ESC` | Pausar (no menu: sair) |
-| `Enter` | Confirmar |
+| `W` `A` `S` `D` ou `Setas` | Movimentar o socorrista |
+| `E` ou `Espaço` | Coletar item (toque) **ou** segurar para interagir (pia: `2,0 s` / vítima: `2,5 s`–`3,0 s`) |
+| `Q` | Largar o item atual no chão |
+| `H` *(segurar)* | Abrir o guia rápido de tratamentos durante a partida |
+| `ESC` | Pausar partida (ou sair no menu principal) |
+| `Enter` | Confirmar / avançar telas |
 
 ---
 
-## Regras
+## ⚙️ Mecânicas e Regras
 
-- A mão carrega **1 item**. **Pano Limpo + Pia = Pano Úmido** (segure E por 2 s na pia).
-- **5 fases** com vários cômodos ligados por portas (paredes sólidas).
-- O problema de cada vítima aparece em um **balão de texto** sobre ela. Nas fases 1–3 também aparece o ícone do item necessário.
-- **Você colide com todas as vítimas** — planejar o caminho é essencial. Vítimas com fratura são especialmente importantes: empurrá-las é um erro grave.
-
-### Vítimas
-
-| Vítima | Queda | Tratamento *(grave = 2 etapas)* |
-|---|---|---|
-| Queimadura | −2,0 %/s | Pano Úmido → *(grave: Pano Limpo)* |
-| Sangramento | −2,5 %/s | Pano Limpo → *(grave: Atadura)* |
-| Fratura | −1,5 %/s | Tala Rígida *(sólida!)* → *(grave: Atadura)* |
-| Tontura | −1,0 %/s | Garrafa de Água |
-| Engasgo | −2,8 %/s | MÃOS LIVRES (largue o item com Q) → segure E 3 s |
-| Desmaio | −1,3 %/s | Manta Térmica |
-
-### Itens distratores (mitos perigosos ⚠️)
-
-**Manteiga**, **Pasta de Dente** e **Gelo** na pele fazem mais mal do que bem.  
-Usar qualquer um deles numa vítima: −10 s, combo zerado e flash vermelho.
-
-### Pontuação
-
-- **+100 pts** por vítima estabilizada.
-- **×1,5** com 2 acertos seguidos (erro zera o combo).
-- **Bônus de tempo** ao sair pela porta verde (5 pts/s restante) → até **3 estrelas** por fase.
-
-### Agravamento (fases 3–5)
-
-De tempos em tempos uma vítima piora: a barra cai mais rápido e aparece um `!` vermelho piscando.
+- **Inventário de 1 espaço:** O jogador carrega apenas **1 item por vez**. Para pegar outro ou realizar procedimentos com as mãos livres, largue o item atual com `Q`.
+- **Preparo na pia:** Segure `E` na pia enquanto segura um **Pano Limpo** por `2,0 s` (com animação e som contínuo de água corrente) para transformá-lo em **Pano Úmido**.
+- **Identificação visual:** Cada vítima exibe um balão descrevendo a lesão e um ícone flutuante. Nas **Fases 1 a 3**, um ícone auxiliar também indica o item necessário.
+- **Colisão e empurrão nos NPCs:**
+  - Todas as vítimas possuem colisão física e **podem ser empurradas** para abrir passagem.
+  - **Perigo crítico em fraturas:** Empurrar uma vítima com **osso fraturado** antes de estabilizá-la drena rapidamente sua estabilidade e **causa o óbito da vítima (Game Over)**.
+- **Agravamento dinâmico (Fases 3 a 5):** Periodicamente, uma vítima não estabilizada piora, acelerando a perda de estabilidade e exibindo um alerta `!` piscante.
 
 ---
 
-## Estrutura do projeto
+## 🩺 Guia de Vítimas e Tratamentos
 
-```
+| Emergência | Queda base | Tratamento padrão | Caso Grave *(2 etapas)* | Tempo de ação |
+|---|---|---|---|---|
+| **Queimadura** | `−2,0 %/s` | **Pano Úmido** *(Pano Limpo + Pia)* | `1.` Pano Úmido → `2.` Pano Limpo | `2,5 s` |
+| **Sangramento** | `−2,5 %/s` | **Pano Limpo** *(seco)* | `1.` Pano Limpo → `2.` Atadura | `2,5 s` |
+| **Fratura** | `−1,5 %/s` | **Tala Rígida** *(não empurre!)* | `1.` Tala Rígida → `2.` Atadura | `2,5 s` |
+| **Tontura** | `−1,0 %/s` | **Garrafa de Água** | — | `2,5 s` |
+| **Engasgo** | `−2,8 %/s` | **Mãos Livres** *(Manobra de Heimlich)* | — | `3,0 s` |
+| **Desmaio** | `−1,3 %/s` | **Manta Térmica** | — | `2,5 s` |
+
+---
+
+## ⚠️ Itens Distratores (Mitos Perigosos)
+
+Espalhados pelos cenários existem itens que representam práticas populares incorretas e prejudiciais em queimaduras:
+
+- **Manteiga** — retém calor na pele e favorece infecções.
+- **Pasta de Dente** — irrita o tecido lesionado e mascara a gravidade.
+- **Gelo direto** — provoca queimadura térmica pelo frio.
+
+> **Penalidade:** Aplicar qualquer distrator em uma vítima remove **10 segundos** do relógio do SAMU, zera o multiplicador de combo e dispara um alerta visual/sonoro.
+
+---
+
+## 🏆 Sistema de Pontuação e Fases
+
+O jogo conta com **5 fases progressivas** (*Cozinha e Sala*, *Casa Térrea*, *Apartamento*, *Escritório* e *Casa Grande*):
+
+- **+100 pontos** por vítima estabilizada.
+- **Combo (`×1,5`):** Ativado a partir de **2 atendimentos corretos seguidos** sem erros.
+- **Bônus de tempo:** **+5 pontos** por segundo restante ao cruzar a **porta verde** após estabilizar todas as vítimas.
+- **Classificação por estrelas:** Até **3 estrelas** por fase conforme o tempo restante ao concluir o resgate (`≥ 40%` = 3★, `≥ 20%` = 2★, `< 20%` = 1★).
+
+---
+
+## 🗂️ Arquitetura do Projeto
+
+```text
 HelpYou!V2-V3/
 │
-├── main.py           ← Loop principal (60 FPS)
-├── game.py           ← Máquina de estados, HUD, lógica, pontuação
-├── entities.py       ← Player, Victim, Item, Station (pia), Door
-├── sprites.py        ← Sprites procedurais + carregamento de itens.png
+├── main.py           # Ponto de entrada, inicialização do mixer e loop principal (60 FPS)
+├── game.py           # Máquina de estados, HUD, física de empurrão, pontuação e renderização
+├── entities.py       # Entidades: Player, Victim, Item, Station (pia) e Door (porta)
+├── sprites.py        # Geração procedural de sprites/ícones e recorte de spritesheet
 │
-├── constants.py      ← Constantes de janela, cores e regras de jogo
-├── texts.py          ← Todos os textos, nomes de itens/vítimas e dicas
-├── sounds.py         ← SoundManager: efeitos e trilha sonora gerados por código
-├── stage_configs.py  ← Configuração das 5 fases (STAGE_CONFIGS)
-├── settings.py       ← Shim de compatibilidade (re-exporta os módulos acima)
+├── constants.py      # Dimensões de tela, cores, regras clínicas e taxas de decaimento
+├── texts.py          # Textos da interface, nomes, mensagens educativas e dicas
+├── sounds.py         # SoundManager: efeitos sonoros, água e trilha em loop
+├── stage_configs.py  # Layout de cômodos, paredes, móveis, vítimas e itens das 5 fases
+├── settings.py       # Módulo agregador para compatibilidade de importações
 │
-├── itens.png         ← (opcional) spritesheet de itens (veja abaixo)
-├── requirements.txt
-└── README.md
+├── itens.png         # (Opcional) Spritesheet customizada de itens
+├── requirements.txt  # Dependências do projeto
+└── README.md         # Documentação
 ```
 
-> **Por que tantos arquivos?**  
-> A V3 separa responsabilidades: constantes, textos, sons e fases têm cada um seu módulo,
-> tornando fácil ajustar qualquer coisa sem tocar no loop principal.
-
 ---
 
-## Som e trilha sonora
+## 🔊 Áudio Procedural
 
-Todos os sons são **gerados por código** (sem arquivos externos):
+Todo o áudio do jogo é sintetizado em tempo real via `array` + `math` no módulo `sounds.py`, sem depender de arquivos `.wav` ou `.ogg`:
 
-| Nome | Quando toca |
+| Identificador | Evento |
 |---|---|
-| `pegar_item` | Ao pegar qualquer item |
-| `agua` | Ao pegar especificamente a Garrafa de Água |
-| `largar_item` | Ao largar o item (Q) |
-| `ok` | Etapa concluída / vítima estabilizada |
-| `vitima_ok` | Primeira etapa de tratamento concluída |
-| `erro` | Item errado / distrator / Game Over |
-| `alerta` | Vítima agravada |
-| `pia` | Ruído de água na torneira (enquanto umedece o pano) |
-| `porta` | Porta abre / fase concluída |
-| *trilha* | Música ambiente em loop (modo dórico, 12 s, gerada no início) |
+| `pegar_item` / `agua` | Coleta de itens (com timbre dedicado para a garrafa de água) |
+| `largar_item` | Soltar item no chão (`Q`) |
+| `pia` | Ruído branco filtrado em loop contínuo enquanto a torneira está aberta |
+| `vitima_ok` / `ok` | Conclusão de etapa intermediária ou estabilização completa |
+| `alerta` | Agravamento de vítima ou empurrão em vítima com fratura |
+| `erro` | Uso de item incorreto, distrator ou Game Over |
+| `porta` | Abertura da porta de saída e conclusão de fase |
+| *Trilha sonora* | Loop ambiente de 12 segundos em modo **Ré dórico** |
 
 ---
 
-## `itens.png` (opcional)
+## 🎨 Spritesheet Opcional (`itens.png`)
 
-Grade regular de **8 colunas × 7 linhas** com fundo branco ou transparente.  
-O jogo remove o fundo das bordas, recorta no conteúdo e redimensiona para 32 × 32.
+Caso deseje usar arte própria para os itens, adicione um arquivo `itens.png` na raiz com grade regular de **8 colunas × 7 linhas** (fundo branco ou transparente). O jogo recorta automaticamente cada célula conforme `CELULAS_ITENS` em `settings.py`:
 
-Mapeamento atual (editável em `settings.py → CELULAS_ITENS`):
+| Item | Linha | Coluna |
+|---|---|---|
+| Pano Limpo | 2 | 1 |
+| Atadura | 2 | 2 |
+| Pasta de Dente | 3 | 1 |
+| Manteiga | 3 | 4 |
+| Gelo | 4 | 1 |
+| Manta Térmica | 4 | 6 |
+| Tala Rígida | 5 | 1 |
+| Garrafa de Água | 7 | 2 |
 
-| Item | Sprite esperado | Linha | Coluna |
-|---|---|---|---|
-| Pano Limpo | Gaze | 2 | 1 |
-| Gelo | Bolsa de gelo | 4 | 1 |
-| Tala Rígida | Tesoura / tala | 5 | 1 |
-| Garrafa de Água | Bolsa de soro | 7 | 2 |
-| Manteiga | Pote / embalagem | 3 | 4 |
-| Pasta de Dente | Pomada / bisnaga | 3 | 1 |
-| Atadura | Rolo de atadura | 2 | 2 |
-| Manta Térmica | Folha prateada | 4 | 6 |
-
-O **Pano Úmido** é derivado automaticamente do Pano Limpo (tingido de azul com gotas).
+> O **Pano Úmido** é gerado dinamicamente aplicando tonalidade azulada e gotas sobre o sprite do **Pano Limpo**.
 
 ---
 
-## Dicas educativas
+## 🚑 Aviso Educativo
 
-> Em qualquer emergência real, **ligue 192 (SAMU) primeiro**.
-
-- Queimadura: resfrie com pano limpo e úmido. Nunca use manteiga, gelo ou pasta de dente.  
-- Sangramento: pressione com pano limpo até parar.  
-- Fratura: não mova a vítima; imobilize com tala e aguarde o socorro.  
-- Tontura: sente ou deite a pessoa e ofereça água.  
-- Engasgo: manobra de Heimlich (compressões abdominais para cima e para dentro).  
-- Desmaio: deite de barriga para cima, eleve as pernas, mantenha aquecida.
+Este jogo tem finalidade **educativa e de conscientização** sobre noções básicas de primeiros socorros e triagem.  
+**Em qualquer emergência real, acione imediatamente o SAMU pelo telefone `192` (ou o Corpo de Bombeiros pelo `193`).**
