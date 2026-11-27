@@ -16,6 +16,7 @@ Diagnostique cada emergência, prepare ou colete o item correto, estabilize toda
 - [Arquitetura do Projeto](#-arquitetura-do-projeto)
 - [Áudio Procedural](#-áudio-procedural)
 - [Spritesheet Opcional (`itens.png`)](#-spritesheet-opcional-itenspng)
+- [Uso de Inteligência Artificial no Desenvolvimento](#-uso-de-inteligência-artificial-no-desenvolvimento)
 - [Aviso Educativo](#-aviso-educativo)
 
 ---
@@ -24,7 +25,7 @@ Diagnostique cada emergência, prepare ou colete o item correto, estabilize toda
 
 1. Clone o repositório e entre na pasta do projeto:
    ```bash
-   git clone [https://github.com/DanteZzzy/Game_HelpYou.git](https://github.com/DanteZzzy/Game_HelpYou.git)
+   git clone https://github.com/DanteZzzy/Game_HelpYou.git
    cd Game_HelpYou
    ```
 
@@ -159,6 +160,16 @@ Caso deseje usar arte própria para os itens, adicione um arquivo `itens.png` na
 | Garrafa de Água | 7 | 2 |
 
 > O **Pano Úmido** é gerado dinamicamente aplicando tonalidade azulada e gotas sobre o sprite do **Pano Limpo**.
+
+---
+
+## 🤖 Uso de Inteligência Artificial no Desenvolvimento
+
+Em conformidade com as diretrizes acadêmicas do projeto, diferentes ferramentas de Inteligência Artificial foram empregadas como apoio em etapas específicas do ciclo de desenvolvimento:
+
+- **Claude:** Utilizado na construção inicial do protótipo do jogo, incluindo a geração base dos sprites procedurais e a estruturação das mecânicas principais de gameplay e primeiros socorros.
+- **Gemini:** Empregado na implementação de melhorias funcionais e refinamentos de jogabilidade, como o áudio contínuo da torneira, ajustes de colisão no mapa, física de empurrão nos NPCs com penalidade em casos de fratura e revisão da documentação.
+- **Antigravity:** Utilizado na organização e modularização da arquitetura do projeto, separando responsabilidades entre lógica de jogo, entidades, configurações de fases, áudio e constantes.
 
 ---
 
